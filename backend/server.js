@@ -31,6 +31,7 @@ app.get('/api/companies', async (req, res) => {
         .select('id, name, service_area');
 
     if (error) {
+console.error('Supabase error:', error.message, error.code);
         return res.status(500).json({ error: 'Database request failed' });
     }
 
