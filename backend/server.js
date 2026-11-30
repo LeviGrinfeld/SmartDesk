@@ -134,6 +134,41 @@ app.get('/api/users', async (req, res) => {
     res.json(data);
 });
 
+// Create a test ticket (Yosef)
+app.post('/api/tickets', async (req, res) => {
+    const { title, description, company_id } = req.body || {};
+
+    if (
+        typeof title !== 'string' || !title.trim() ||
+        typeof description !== 'string' || !description.trim()
+    ) {
+        return res.status(400).json({
+            error: 'title and description are required'
+        });
+    }
+
+    const { data, error } = await adminSupabase
+        .from('tickets')
+        .insert({
+            title: title.trim().slice(0, 200),
+            description: description.trim().slice(0, 2000),
+            company_id: company_id || null
+        })
+        .select('id, title, status, priority, created_at')
+        .single();
+
+    if (error) {
+        console.error('Supabase error:', error.message, error.code);
+
+        return res.status(500).json({
+            error: 'Database request failed'
+        });
+    }
+
+    res.status(201).json(data);
+});
+
+// Start server
 // Start server
 const PORT = process.env.PORT || 3001;
 

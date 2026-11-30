@@ -19,6 +19,17 @@ function App() {
     }
   }
 
+  function addTestTicket() {
+    callApi('/api/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'פניית ניסיון',
+        description: 'נוצרה מכפתור הבדיקה ב-' + new Date().toLocaleString('he-IL')
+      })
+    })
+  }
+
   return (
     <div className="container">
       <h1>SmartDesk</h1>
@@ -34,8 +45,8 @@ function App() {
         <button disabled={loading} onClick={() => callApi('/api/users')}>
           רשימת משתמשים (אביתר)
         </button>
-        <button disabled>
-          הוספת פנייה (יוסף) – בקרוב
+        <button disabled={loading} onClick={addTestTicket}>
+          הוספת פנייה (יוסף)
         </button>
       </div>
 
