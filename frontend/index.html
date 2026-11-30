@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SmartDesk - ניהול משתמשים</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f5f9;
+            margin: 0;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .container {
+            background: white;
+            max-width: 650px;
+            margin: auto;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px #00000015;
+        }
+
+        h1 {
+            color: #3546a0;
+        }
+
+        input {
+            display: block;
+            width: 90%;
+            padding: 12px;
+            margin: 15px auto;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+        }
+
+        button {
+            background: #3546a0;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            margin: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #253580;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+        }
+
+        th {
+            background: #3546a0;
+            color: white;
+        }
+
+        #message {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        #usersSection {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>SmartDesk</h1>
+        <h2>ניהול משתמשים</h2>
+
+        <!-- Login section -->
+        <div id="loginSection">
+
+            <h3>התחברות מנהל</h3>
+
+            <form id="loginForm">
+
+                <input
+                    type="email"
+                    id="email"
+                    placeholder="כתובת אימייל"
+                    value="smartdesk-manager@example.com"
+                    required
+                >
+
+                <input
+                    type="password"
+                    id="password"
+                    placeholder="סיסמה"
+                    required
+                >
+
+                <button type="submit" id="loginButton">
+                    התחבר
+                </button>
+
+            </form>
+
+        </div>
+
+        <!-- Users section -->
+        <div id="usersSection">
+
+            <h3>ברוך הבא, מנהל!</h3>
+
+            <button onclick="loadUsers()">
+                הצג משתמשים
+            </button>
+
+            <button onclick="logout()">
+                התנתק
+            </button>
+
+            <table id="usersTable" style="display: none;">
+
+                <thead>
+                    <tr>
+                        <th>שם משתמש</th>
+                        <th>תפקיד</th>
+                    </tr>
+                </thead>
+
+                <tbody id="usersBody"></tbody>
+
+            </table>
+
+        </div>
+
+        <p id="message"></p>
+
+    </div>
+
+    <script>
+
+        // Supabase public configuration
+        const SUPABASE_URL = "https://pdmbmgagazhawsiteeyo.supabase.co";
+
+        const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_g4UNFnKxb2Y39bQVVj33OA_IaKfs8W0";
+
+        // Backend address
+        const API_URL = "http://localhost:3001";
+
+        // User session
+        let accessToken = null;
+
+        const message = document.getElementById("message");
+        const loginButton = document.getElementById("loginButton");
+
+        // Login
+        document.getElementById("loginForm")
+            .addEventListener("submit", async function (event) {
+
+                event.preventDefault();
+
+                const email = document.getElementById("email").value;
+                const password = document.getElementById("password").value;
+
+                message.textContent = "מתחבר...";
+                message.style.color = "#3546a0";
+
+                loginButton.disabled = true;
+
+                try {
+
+                    // Authenticate with Supabase
+                    const response = await fetch(
+                        SUPABASE_URL + "/auth/v1/token?grant_type=password",
+                        {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "apikey": SUPABASE_PUBLISHABLE_KEY
+                            },
+                            body: JSON.stringify({
+                                email: email,
+                                password: password
+                            })
+                        }
+                    );
+
+                    const data = await response.json();
+
+                    if (!response.ok || !data.access_token) {
+                        throw new Error(
+                            data.error_description ||
+                            data.msg ||
+                            "פרטי התחברות שגויים"
+                        );
+                    }
+
+                    // Check manager authorization using backend
+                    const checkResponse = await fetch(
+                        API_URL + "/api/users",
+                        {
+                            headers: {
+                                "Authorization": "Bearer " + data.access_token
+                            }
+                        }
+                    );
+
+                    if (!checkResponse.ok) {
+                        if (checkResponse.status === 403) {
+                            throw new Error("הגישה מותרת למנהלי חברה בלבד");
+                        }
+
+                        throw new Error("לא ניתן לאמת את הרשאות המנהל");
+                    }
+
+                    // Save token after successful verification
+                    accessToken = data.access_token;
+
+                    document.getElementById("password").value = "";
+
+                    document.getElementById("loginSection").style.display = "none";
+
+                    document.getElementById("usersSection").style.display = "block";
+
+                    message.textContent = "התחברת בהצלחה!";
+                    message.style.color = "green";
+
+                } catch (error) {
+
+                    message.textContent = "שגיאת התחברות: " + error.message;
+                    message.style.color = "red";
+
+                } finally {
+
+                    loginButton.disabled = false;
+
+                }
+
+            });
+
+
+        // Load company users
+        async function loadUsers() {
+
+            if (!accessToken) {
+                message.textContent = "יש להתחבר תחילה";
+                message.style.color = "red";
+                return;
+            }
+
+            message.textContent = "טוען משתמשים...";
+            message.style.color = "#3546a0";
+
+            try {
+
+                const response = await fetch(
+                    API_URL + "/api/users",
+                    {
+                        headers: {
+                            "Authorization": "Bearer " + accessToken
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.error || "שגיאה בשליפת משתמשים"
+                    );
+                }
+
+                const tbody = document.getElementById("usersBody");
+
+                tbody.innerHTML = "";
+
+                data.forEach(user => {
+
+                    const row = document.createElement("tr");
+
+                    const nameCell = document.createElement("td");
+                    nameCell.textContent = user.full_name || "ללא שם";
+
+                    const roleCell = document.createElement("td");
+
+                    if (user.role === "manager") {
+                        roleCell.textContent = "מנהל";
+                    } else if (user.role === "agent") {
+                        roleCell.textContent = "נציג שירות";
+                    } else if (user.role === "customer") {
+                        roleCell.textContent = "לקוח";
+                    } else {
+                        roleCell.textContent = user.role || "";
+                    }
+
+                    row.appendChild(nameCell);
+                    row.appendChild(roleCell);
+
+                    tbody.appendChild(row);
+
+                });
+
+                document.getElementById("usersTable").style.display = "table";
+
+                message.textContent = "נמצאו " + data.length + " משתמשים";
+                message.style.color = "green";
+
+            } catch (error) {
+
+                message.textContent = "שגיאה: " + error.message;
+                message.style.color = "red";
+
+            }
+
+        }
+
+
+        // Logout
+        function logout() {
+
+            accessToken = null;
+
+            document.getElementById("usersSection").style.display = "none";
+
+            document.getElementById("loginSection").style.display = "block";
+
+            document.getElementById("usersTable").style.display = "none";
+
+            document.getElementById("usersBody").innerHTML = "";
+
+            document.getElementById("password").value = "";
+
+            message.textContent = "התנתקת מהמסך";
+            message.style.color = "#3546a0";
+
+        }
+
+    </script>
+
+</body>
+</html>

@@ -225,3 +225,5 @@ __marimo__/
 # Local secrets
 .env
 
+
+backend/node_modules/
