@@ -8,6 +8,7 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use(express.static(require('path').join(__dirname, '../frontend')));
 
 // Supabase configuration
 const supabaseUrl = process.env.SUPABASE_URL;
