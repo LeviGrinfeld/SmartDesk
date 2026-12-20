@@ -119,3 +119,53 @@ export async function updateTicket(id, { status, reply }) {
   writeTickets(tickets.map((t) => (t.id === id ? updated : t)))
   return updated
 }
+
+
+// ==========================================
+// Manager APIs (Levi - Tasks 1288, 1290)
+// ==========================================
+
+const MOCK_AGENTS = [
+  { id: '2', name: 'דניאל כהן (נציג שירות)', role: 'agent', companyId: 'c1' },
+  { id: '4', name: 'נועה לוי (נציגת תמיכה)', role: 'agent', companyId: 'c1' },
+  { id: '5', name: 'רועי אברהם (נציג שטח)', role: 'agent', companyId: 'c2' },
+  { id: '6', name: 'מיכל פרץ (נציגת מוקד)', role: 'agent', companyId: 'c2' }
+]
+
+// המנהל מקבל רק את הנציגים של החברה שלו
+export async function listCompanyAgents() {
+  await pause()
+  const user = requireRole('manager')
+  return MOCK_AGENTS.filter((a) => a.companyId === user.companyId)
+}
+
+// המנהל מקבל רק את הפניות של החברה שלו
+export async function listManagerTickets() {
+  await pause()
+  const user = requireRole('manager')
+  return readTickets().filter((t) => t.company_id === user.companyId)
+}
+
+// שמירת הקצאת פנייה לנציג (Task 1287)
+export async function assignTicket(id, agentId) {
+  await pause()
+  const user = requireRole('manager')
+  if (!agentId) throw apiError(400)
+
+  const tickets = readTickets()
+  const ticket = tickets.find((t) => t.id === id)
+  if (!ticket) throw apiError(404)
+  if (ticket.company_id !== user.companyId) throw apiError(403)
+
+  const agent = MOCK_AGENTS.find((a) => a.id === agentId && a.companyId === user.companyId)
+  if (!agent) throw apiError(403)
+
+  const updated = {
+    ...ticket,
+    assigned_to: agent.id,
+    assigned_name: agent.name,
+    status: ticket.status === 'open' ? 'in_progress' : ticket.status
+  }
+  writeTickets(tickets.map((t) => (t.id === id ? updated : t)))
+  return updated
+}
