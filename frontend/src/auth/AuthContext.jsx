@@ -17,6 +17,7 @@ function loadUser() {
 export function AuthProvider({ children }) {
   // נשמר ב-sessionStorage כדי שרענון הדף לא ינתק את המשתמש
   const [user, setUser] = useState(loadUser)
+  const [sessionExpired, setSessionExpired] = useState(false)
 
   async function signIn(email, password) {
     const loggedIn = await login(email, password)
@@ -24,6 +25,7 @@ export function AuthProvider({ children }) {
       throw Object.assign(new Error('Unknown role'), { code: 'UNKNOWN_ROLE' })
     }
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(loggedIn))
+    setSessionExpired(false)
     setUser(loggedIn)
   }
 
@@ -32,7 +34,17 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
-  return <AuthContext.Provider value={{ user, signIn, signOut }}>{children}</AuthContext.Provider>
+  // השרת החזיר 401: מנתקים ומסבירים את הסיבה במסך הכניסה
+  function expireSession() {
+    signOut()
+    setSessionExpired(true)
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, sessionExpired, signIn, signOut, expireSession }}>
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 export const useAuth = () => useContext(AuthContext)
