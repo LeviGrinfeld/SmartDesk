@@ -44,3 +44,51 @@ button:disabled {
   text-align: left;
   white-space: pre-wrap;
 }
+
+/* מסכי כניסה והרשאות */
+.card {
+  box-sizing: border-box;
+  width: min(92vw, 380px);
+  margin: 12vh auto 0;
+  padding: 28px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.card h1 {
+  margin: 0 0 20px;
+  font-size: 24px;
+}
+
+.card label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.card input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 11px;
+  font-size: 16px;
+  border: 1px solid #8a8aa0;
+  border-radius: 8px;
+}
+
+.card input[aria-invalid='true'] {
+  border-color: #b3261e;
+}
+
+.card button {
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+}
+
+.card .error {
+  min-height: 20px;
+  margin: 4px 0 10px;
+  font-size: 14px;
+  color: #b3261e;
+}

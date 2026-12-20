@@ -1,58 +1,34 @@
-import { useState } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './auth/AuthContext.jsx'
+import ProtectedRoute from './auth/ProtectedRoute.jsx'
+import { ROLES } from './auth/roles.js'
+import ConnectionTestPage from './pages/ConnectionTestPage.jsx'
+import LoginPage from './pages/LoginPage.jsx'
+import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import UnauthorizedPage from './pages/UnauthorizedPage.jsx'
 
-function App() {
-  const [result, setResult] = useState('')
-  const [loading, setLoading] = useState(false)
-
-  async function callApi(path, options) {
-    setLoading(true)
-    setResult('טוען...')
-    try {
-      const res = await fetch(path, options)
-      const data = await res.json().catch(() => null)
-      const status = res.ok ? '✅ הצליח' : '❌ נכשל'
-      setResult(`${status} (${res.status})\n\n${JSON.stringify(data, null, 2)}`)
-    } catch (err) {
-      setResult('❌ השרת לא זמין: ' + err.message)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  function addTestTicket() {
-    callApi('/api/tickets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: 'פניית ניסיון',
-        description: 'נוצרה מכפתור הבדיקה ב-' + new Date().toLocaleString('he-IL')
-      })
-    })
-  }
-
+export default function App() {
   return (
-    <div className="container">
-      <h1>SmartDesk</h1>
-      <p>מסך בדיקת חיבור לשרת ולמסד הנתונים</p>
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
-      <div className="buttons">
-        <button disabled={loading} onClick={() => callApi('/api/health')}>
-          בדיקת שרת
-        </button>
-        <button disabled={loading} onClick={() => callApi('/api/companies')}>
-          רשימת חברות (לוי)
-        </button>
-        <button disabled={loading} onClick={() => callApi('/api/users')}>
-          רשימת משתמשים (אביתר)
-        </button>
-        <button disabled={loading} onClick={addTestTicket}>
-          הוספת פנייה (יוסף)
-        </button>
-      </div>
+        {/* מסך בדיקת החיבור לשרת, לשימוש הצוות בפיתוח */}
+        <Route path="/test" element={<ConnectionTestPage />} />
 
-      {result && <pre className="result">{result}</pre>}
-    </div>
+        <Route element={<ProtectedRoute role={ROLES.CUSTOMER} />}>
+          <Route path="/customer" element={<PlaceholderPage title="מסך לקוח" />} />
+        </Route>
+        <Route element={<ProtectedRoute role={ROLES.AGENT} />}>
+          <Route path="/agent" element={<PlaceholderPage title="מסך נציג שירות" />} />
+        </Route>
+        <Route element={<ProtectedRoute role={ROLES.MANAGER} />}>
+          <Route path="/manager" element={<PlaceholderPage title="מסך מנהל חברה" />} />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    </AuthProvider>
   )
 }
-
-export default App
