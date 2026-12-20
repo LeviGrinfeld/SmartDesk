@@ -6,7 +6,7 @@ import AgentPage from './pages/AgentPage.jsx'
 import ConnectionTestPage from './pages/ConnectionTestPage.jsx'
 import CustomerPage from './pages/CustomerPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
-import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import ManagerPage from './pages/ManagerPage.jsx'
 import UnauthorizedPage from './pages/UnauthorizedPage.jsx'
 
 export default function App() {
@@ -26,7 +26,7 @@ export default function App() {
           <Route path="/agent" element={<AgentPage />} />
         </Route>
         <Route element={<ProtectedRoute role={ROLES.MANAGER} />}>
-          <Route path="/manager" element={<PlaceholderPage title="מסך מנהל חברה" />} />
+          <Route path="/manager" element={<ManagerPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/login" replace />} />

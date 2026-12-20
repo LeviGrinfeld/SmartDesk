@@ -4,7 +4,8 @@ const MOCK_PASSWORD = 'demo1234'
 const MOCK_USERS = [
   { id: '1', name: 'לקוח לדוגמה', email: 'customer@test.com', role: 'customer', companyId: 'c1' },
   { id: '2', name: 'נציג לדוגמה', email: 'agent@test.com', role: 'agent', companyId: 'c1' },
-  { id: '3', name: 'מנהל לדוגמה', email: 'manager@test.com', role: 'manager', companyId: 'c1' }
+  { id: '3', name: 'מנהל חברת תקשורת', email: 'manager@test.com', role: 'manager', companyId: 'c1' },
+  { id: '4', name: 'מנהל חברת חשמל', email: 'manager2@test.com', role: 'manager', companyId: 'c2' }
 ]
 
 // מחזיר { id, name, email, role, companyId } או זורק שגיאה עם code
@@ -16,3 +17,4 @@ export async function login(email, password) {
   }
   return user
 }
+
