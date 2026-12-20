@@ -5,7 +5,7 @@ import { messageFor, validateLogin } from '../auth/loginErrors.js'
 import { homePathFor } from '../auth/roles.js'
 
 export default function LoginPage() {
-  const { user, signIn } = useAuth()
+  const { user, sessionExpired, signIn } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState({})
@@ -33,6 +33,7 @@ export default function LoginPage() {
   return (
     <main className="card">
       <h1>כניסה למערכת</h1>
+      {sessionExpired && <p role="status">פג תוקף ההתחברות. יש להיכנס שוב</p>}
       <form onSubmit={handleSubmit} noValidate>
         <label htmlFor="email">אימייל</label>
         <input
