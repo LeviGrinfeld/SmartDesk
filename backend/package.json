@@ -5,7 +5,8 @@
   "description": "SmartDesk Backend API",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check-access": "node scripts/check-access.js"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

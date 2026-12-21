@@ -24,7 +24,7 @@ function submit(email, password) {
 test.each([
   ['customer@test.com', 'פנייה חדשה'],
   ['agent@test.com', 'הפניות של החברה'],
-  ['manager@test.com', 'מסך מנהל חברה']
+  ['manager@test.com', 'ניהול פניות החברה והקצאת נציגים']
 ])('%s מגיע אל %s', async (email, title) => {
   open()
   submit(email, 'demo1234')
