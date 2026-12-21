@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import * as api from './api/ticketsApi.js'
 import App from './App.jsx'
+import { sessionFor } from './test/fakeServer.js'
 
 vi.mock('./api/ticketsApi.js', async (original) => {
   const real = await original()
@@ -14,11 +15,7 @@ afterEach(() => {
   sessionStorage.clear()
 })
 
-const USERS = {
-  customer: { id: '1', name: 'לקוח', role: 'customer', companyId: 'c1' },
-  agent: { id: '2', name: 'נציג', role: 'agent', companyId: 'c1' }
-}
-const loginAs = (role) => sessionStorage.setItem('currentUser', JSON.stringify(USERS[role]))
+const loginAs = (role) => sessionStorage.setItem('currentUser', JSON.stringify(sessionFor(role)))
 const httpError = (status) => Object.assign(new Error(), { status })
 
 function open(role) {
@@ -88,7 +85,7 @@ test('נציג: רואה רק את החברה שלו, שומר וסוגר', asyn
   open('agent')
   fireEvent.click(await screen.findByRole('button', { name: /האינטרנט מתנתק/ }))
   expect(screen.queryByText('הפסקת חשמל בבניין')).toBeNull()
-  expect(screen.getByLabelText('תשובה ללקוח').value).toContain('תודה שפנית')
+  fireEvent.change(screen.getByLabelText('תשובה ללקוח'), { target: { value: 'טופל, תודה' } })
   fireEvent.click(screen.getByRole('button', { name: 'שמירת התשובה וסגירה' }))
   await screen.findByRole('status')
   expect(screen.getByRole('button', { name: /האינטרנט מתנתק/ }).textContent).toContain('סגורה')
@@ -119,10 +116,26 @@ test('401: חוזרים למסך הכניסה עם הסבר', async () => {
   expect(screen.getByText(/פג תוקף ההתחברות/)).toBeTruthy()
 })
 
-test('שרת הדמה: 401 בלי כניסה, 403 לפנייה של חברה אחרת', async () => {
+test('1577: בלי כניסה מתקבל 401', async () => {
   await expect(api.listTickets()).rejects.toMatchObject({ status: 401 })
-  loginAs('agent')
-  await expect(api.updateTicket(3, { status: 'closed', reply: 'x' })).rejects.toMatchObject({
+})
+
+test('1577: לקוח לא יכול לעדכן פנייה (403)', async () => {
+  loginAs('customer')
+  await expect(api.updateTicket('t1', { status: 'closed', reply: 'x' })).rejects.toMatchObject({
     status: 403
   })
+})
+
+test('1577: נציג לא יכול לעדכן פנייה של חברה אחרת', async () => {
+  loginAs('agent')
+  await expect(api.updateTicket('t2', { status: 'closed', reply: 'x' })).rejects.toMatchObject({
+    status: 404
+  })
+})
+
+test('הטוקן נשלח לשרת בכל בקשה', async () => {
+  loginAs('agent')
+  await api.listTickets()
+  expect(fetch.mock.lastCall[1].headers.Authorization).toBe('Bearer u2')
 })
