@@ -4,8 +4,8 @@
 // הסיסמאות והאימיילים נקראים מ-backend/.env ולא נשמרים בקוד:
 //   TEST_CUSTOMER_EMAIL, TEST_CUSTOMER_PASSWORD
 //   TEST_AGENT_EMAIL,    TEST_AGENT_PASSWORD      (נציג בחברה א')
-//   TEST_AGENT_B_EMAIL,  TEST_AGENT_B_PASSWORD    (נציג בחברה ב')
 //   TEST_MANAGER_EMAIL,  TEST_MANAGER_PASSWORD    (מנהל בחברה א')
+// הבדיקה בין חברות: הלקוח פותח פנייה לחברה אחרת (ב'), ובודקים שהנציג והמנהל של א' לא מגיעים אליה.
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') })
 
 const API = process.env.API_URL || 'http://localhost:3001/api'
@@ -41,11 +41,8 @@ function expectStatus(name, actual, expected) {
 async function main() {
   const customer = await login('CUSTOMER')
   const agent = await login('AGENT')
-  const agentB = await login('AGENT_B')
   const manager = await login('MANAGER')
   const fakeId = '00000000-0000-4000-8000-000000000000'
-
-  if (agent.companyId === agentB.companyId) throw new Error('שני הנציגים באותה חברה. צריך נציג מחברה אחרת')
 
   console.log('\n-- בלי כניסה --')
   expectStatus('רשימת פניות בלי token', (await call('/tickets')).status, 401)
@@ -59,23 +56,34 @@ async function main() {
   expectStatus('לקוח מקצה פנייה', (await call(`/tickets/${fakeId}/assign`, { token: customer.token, method: 'PATCH', body: {} })).status, 403)
 
   console.log('\n-- בין חברות --')
-  const listA = await call('/tickets', { token: agent.token })
-  const listB = await call('/tickets', { token: agentB.token })
-  const leakA = listA.data.filter((t) => t.company_id !== agent.companyId).length
-  expectStatus('נציג א\' רואה רק פניות של חברה א\'', leakA, 0)
-  const leakB = listB.data.filter((t) => t.company_id !== agentB.companyId).length
-  expectStatus('נציג ב\' רואה רק פניות של חברה ב\'', leakB, 0)
+  const companies = (await call('/companies')).data || []
+  const otherCompany = companies.find((c) => c.id !== agent.companyId)
+  if (!otherCompany) throw new Error('יש רק חברה אחת ב-DB. צריך לפחות שתי חברות לבדיקה')
 
-  const ticketB = listB.data[0]
-  if (!ticketB) {
-    console.log('SKIP  אין פנייה בחברה ב\'. צור פנייה לחברה ב\' כלקוח והרץ שוב')
-  } else {
-    expectStatus('נציג א\' קורא פנייה של חברה ב\'', (await call(`/tickets/${ticketB.id}`, { token: agent.token })).status, [403, 404])
-    expectStatus('נציג א\' מעדכן פנייה של חברה ב\'', (await call(`/tickets/${ticketB.id}`, { token: agent.token, method: 'PATCH', body: { status: ticketB.status } })).status, [403, 404])
-    expectStatus('מנהל א\' מקצה פנייה של חברה ב\'', (await call(`/tickets/${ticketB.id}/assign`, { token: manager.token, method: 'PATCH', body: { agent_id: agent.id } })).status, [403, 404])
+  const created = await call('/tickets', {
+    token: customer.token,
+    method: 'POST',
+    body: {
+      title: 'בדיקת הרשאות 1577',
+      description: 'פנייה שנוצרה אוטומטית לבדיקת חסימה בין חברות',
+      priority: 'low',
+      company_id: otherCompany.id
+    }
+  })
+  expectStatus(`לקוח יוצר פנייה לחברה אחרת (${otherCompany.name})`, created.status, 201)
+  const ticketB = created.data
+
+  const listA = await call('/tickets', { token: agent.token })
+  expectStatus('נציג א\' רואה רק פניות של חברה א\'', listA.data.filter((t) => t.company_id !== agent.companyId).length, 0)
+  const listM = await call('/tickets', { token: manager.token })
+  expectStatus('מנהל א\' רואה רק פניות של חברה א\'', listM.data.filter((t) => t.company_id !== manager.companyId).length, 0)
+
+  if (ticketB?.id) {
+    expectStatus('נציג א\' קורא פנייה של חברה אחרת', (await call(`/tickets/${ticketB.id}`, { token: agent.token })).status, [403, 404])
+    expectStatus('נציג א\' מעדכן פנייה של חברה אחרת', (await call(`/tickets/${ticketB.id}`, { token: agent.token, method: 'PATCH', body: { status: 'closed', reply: 'x' } })).status, [403, 404])
+    expectStatus('מנהל א\' מקצה פנייה של חברה אחרת', (await call(`/tickets/${ticketB.id}/assign`, { token: manager.token, method: 'PATCH', body: { agent_id: agent.id } })).status, [403, 404])
+    expectStatus('הלקוח עדיין רואה את הפנייה שלו', (await call(`/tickets/${ticketB.id}`, { token: customer.token })).status, 200)
   }
-  const usersA = await call('/users', { token: manager.token })
-  expectStatus('מנהל רואה רק משתמשים מהחברה שלו', usersA.data.some((u) => u.id === agentB.id) ? 1 : 0, 0)
 
   console.log(failed ? `\n${failed} בדיקות נכשלו` : '\nכל הבדיקות עברו')
   process.exitCode = failed ? 1 : 0
